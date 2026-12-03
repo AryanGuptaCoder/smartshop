@@ -3,7 +3,20 @@ import express from 'express';import cors from 'cors';import helmet from 'helmet
 import {connectDB} from './config/db.js';
 import authRoutes from './routes/auth.js';import productRoutes from './routes/products.js';import wishlistRoutes from './routes/wishlist.js';import orderRoutes from './routes/orders.js';import adminRoutes from './routes/admin.js';
 const app=express();
-app.use(helmet());app.use(cors({origin:process.env.CLIENT_URL||'http://localhost:5173'}));app.use(express.json({limit:'1mb'}));app.use(morgan('dev'));
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://smartshop-website.onrender.com',
+  ...(process.env.CLIENT_URL || '').split(',').map(value => value.trim()).filter(Boolean)
+];
+app.use(helmet());
+app.use(cors({
+  origin(origin, callback) {
+    // Allow server-to-server requests and explicitly configured browser origins.
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error(`CORS blocked origin: ${origin}`));
+  }
+}));
+app.use(express.json({limit:'1mb'}));app.use(morgan('dev'));
 app.use('/api/auth',rateLimit({windowMs:15*60*1000,max:100}),authRoutes);
 app.use('/api/products',productRoutes);app.use('/api/wishlist',wishlistRoutes);app.use('/api/orders',orderRoutes);app.use('/api/admin',adminRoutes);
 app.get('/api/health',(req,res)=>res.json({status:'ok',service:'SmartShop API'}));
@@ -23,4 +36,4 @@ app.get("/health", (req, res) => {
   });
 });
 const port=process.env.PORT||5000;
-connectDB().then(()=>app.listen(port,()=>console.log(`SmartShop API running on ${port}`))).catch(e=>{console.error(e);process.exit(1);});
+connectDB().then(()=>app.listen(port, '0.0.0.0', ()=>console.log(`SmartShop API running on ${port}`))).catch(e=>{console.error(e);process.exit(1);});

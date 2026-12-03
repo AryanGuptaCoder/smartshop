@@ -8,16 +8,18 @@ const tokenFor=(user)=>jwt.sign({id:user._id},process.env.JWT_SECRET,{expiresIn:
 const safe=(u)=>({id:u._id,name:u.name,email:u.email,role:u.role,phone:u.phone,addresses:u.addresses});
 router.post('/register',async(req,res)=>{
  try{
-  const {name,email,password}=req.body;
-  if(!name||!email||!password||password.length<8) return res.status(400).json({message:'Name, email and password (8+ characters) are required'});
-  if(await User.findOne({email})) return res.status(409).json({message:'Email is already registered'});
-  const user=await User.create({name,email,password:await bcrypt.hash(password,12)});
+  const {name,password}=req.body;
+  const normalizedEmail=String(req.body.email || '').trim().toLowerCase();
+  if(!name||!normalizedEmail||!password||password.length<8) return res.status(400).json({message:'Name, email and password (8+ characters) are required'});
+  if(await User.findOne({email:normalizedEmail})) return res.status(409).json({message:'Email is already registered'});
+  const user=await User.create({name,email:normalizedEmail,password:await bcrypt.hash(password,12)});
   res.status(201).json({token:tokenFor(user),user:safe(user)});
  }catch(e){res.status(500).json({message:e.message});}
 });
 router.post('/login',async(req,res)=>{
  try{
-  const user=await User.findOne({email:req.body.email}).select('+password');
+  const email=String(req.body.email || '').trim().toLowerCase();
+  const user=await User.findOne({email}).select('+password');
   if(!user||!await bcrypt.compare(req.body.password||'',user.password)) return res.status(401).json({message:'Invalid email or password'});
   res.json({token:tokenFor(user),user:safe(user)});
  }catch(e){res.status(500).json({message:e.message});}
